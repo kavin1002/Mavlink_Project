@@ -35,6 +35,18 @@ Tested on Ubuntu 22.04.5 LTS (Intel i5-8265U, 20 GB RAM) with PX4 + JMAVSim + QG
    ```sh
    pxh> mavlink stop-all
    pxh> mavlink start -o 14660
+
+
+1. Generate the session key (key.c) and start both UDP relay servers (Server 1 and Server 2).
+
+2. Use the included Python scripts (Latency_throughput_calculator.py, Server_resource_monitor.py) and Scapy scripts for replay/flooding tests.
+
+Limitations & Roadmap
+- All tests were conducted in simulation (JMAVSim); real-world hardware testing with radio interference and signal loss is planned next.
+
+- Future improvements include end-to-end integration inside PX4/MAVLink source code, automated key exchange/lifecycle management, and hardware-accelerated AES-GCM benchmarking.
+
+Note: The remainder of this repository is based on upstream PX4/PX4-Autopilot.
    
    
    
