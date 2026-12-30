@@ -1,3 +1,44 @@
+# Securing MAVLink Communications for UAVs (PX4 & QGroundControl)
+
+An intermediary UDP encryption layer written in **C** that secures bidirectional **MAVLink** telemetry and command traffic between **PX4 Autopilot (JMAVSim)** and **QGroundControl (QGC)**—without requiring heavy modifications to the flight stack or ground station.
+
+Developed as part of an MSc Cyber Security with Advanced Research project (University of Hertfordshire, Dec 2024).
+
+## Why This Exists
+Standard MAVLink lacks built-in encryption, exposing drone telemetry (GPS, altitude, battery, sensor data) and control commands to eavesdropping, packet tampering, and replay attacks. This project implements and benchmarks three encryption schemes—**ChaCha20-Poly1305**, **AES-GCM**, and **Salsa20**—using **libsodium** and **OpenSSL**.
+
+## Architecture
+Two lightweight C relay servers (`Server 1` on the UAV side and `Server 2` on the GCS side) intercept, encrypt, and decrypt MAVLink packets over dedicated UDP ports:
+
+* **Forward flow (PX4 → QGC):** `PX4` (`14556`) → `Server 1` (`14660`, encrypts) → `Server 2` (`14661`, decrypts) → `QGroundControl` (`14550`)
+* **Reverse flow (QGC → PX4):** `QGroundControl` (`14551`) → `Server 2` (encrypts) → `Server 1` (`14662`, decrypts) → `PX4` (`14556`)
+
+Each packet prepends a counter-generated nonce verified against a circular buffer (`MAX_NONCES = 100000`, covering ~20–25 minutes of flight time) to reject replayed packets.
+
+## Benchmark Results (Average of 5 × 12-Minute Simulated Flights)
+Tested on Ubuntu 22.04.5 LTS (Intel i5-8265U, 20 GB RAM) with PX4 + JMAVSim + QGroundControl.
+
+| Method | Latency | Throughput (pps) | Throughput (kbps) | CPU Usage | Memory Usage | Replay Attack | Tampered Packets |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| No encryption | 2.87 ms | 347.82 | 240.48 | Not measured | Not measured | Not tested | Not tested |
+| **ChaCha20-Poly1305** | **4.00 ms** | **249.95** | **175.59** | **2.24%** | **2.25 MB** | Blocked | **Rejected** |
+| Salsa20 | 4.03 ms | 247.94 | 160.96 | 3.00% | 2.36 MB | Blocked | Accepted (no auth) |
+| AES-GCM | 4.08 ms | 245.34 | 172.39 | 3.23% | 5.87 MB | Blocked | **Rejected** |
+
+* **Packet flooding stress test (~10,000 repeated packets):** CPU averaged 14.25% (ChaCha20-Poly1305), 14.26% (Salsa20), and 15.45% (AES-GCM); RAM averaged 2.68 MB, 2.51 MB, and 5.77 MB respectively.
+* **Packet loss / error rate:** Averaged 0.8% across both unencrypted and encrypted setups.
+
+**Takeaway:** **ChaCha20-Poly1305** provided the best overall balance—lowest latency, highest throughput, lowest CPU/RAM footprint in normal flight, and authenticated rejection of altered packets.
+
+## Quick Start (Simulation)
+1. Start PX4/JMAVSim and reroute MAVLink output to Server 1:
+   ```sh
+   pxh> mavlink stop-all
+   pxh> mavlink start -o 14660
+   
+   
+   
+   
 # PX4 Drone Autopilot
 
 [![Releases](https://img.shields.io/github/release/PX4/PX4-Autopilot.svg)](https://github.com/PX4/PX4-Autopilot/releases) [![DOI](https://zenodo.org/badge/22634/PX4/PX4-Autopilot.svg)](https://zenodo.org/badge/latestdoi/22634/PX4/PX4-Autopilot)
